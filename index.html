@@ -112,8 +112,13 @@ let tab='chrono',open={},viewSess=null;
 /* ---------- format ---------- */
 function fmt(ms){if(ms==null)return'–';ms=Math.max(0,ms);const t=Math.floor(ms/100),d=t%10,s=Math.floor(t/10)%60,m=Math.floor(t/600);return m+':'+String(s).padStart(2,'0')+'.'+d}
 function fmtS(sec){return sec==null||sec===''?'':fmt(sec*1000).replace(/\.0$/,'')}
-function parseT(v){v=String(v||'').trim().replace(',','.').replace(/['’]/g,':').replace(/"/g,'');if(!v)return null;
-  let p=v.split(':'),sec=0;for(const x of p){if(x===''||isNaN(+x))return NaN;sec=sec*60+ +x}return sec}
+/* Saisie d'un temps sans « : » (le clavier numérique n'en a pas) :
+   1.50 ou 1,50 = 1'50 · 1.5 = 1'50 · 150 = 1'50 · 45 = 45 s · 1:50 marche aussi */
+function parseT(v){v=String(v||'').trim().replace(/['’]/g,':').replace(/"/g,'');if(!v)return null;
+  let m;
+  if(/^\d+$/.test(v)){const n=+v;return n<100?n:Math.floor(n/100)*60+n%100}
+  if(m=v.match(/^(\d+)[.,](\d{1,2})$/))return +m[1]*60+ +m[2].padEnd(2,'0');
+  v=v.replace(',','.');let p=v.split(':'),sec=0;for(const x of p){if(x===''||isNaN(+x))return NaN;sec=sec*60+ +x}return sec}
 function pace(ms,dist){return dist>0?fmt(ms/dist*100):'–'}
 /* couleur : écart avec la cible + 5 s par nageur parti avant */
 function col(ms,n,target){if(!target)return'';const d=ms/1000-(target+5*n);
@@ -218,7 +223,7 @@ function seriesSheet(sr){const s=cur(),isNew=!sr,prev=s.series[s.series.length-1
   sheet(`<h2>${isNew?'Nouvelle série':'Régler la série'}</h2>
   <label for="srn">Nom (ex. 4×200)</label><input id="srn" value="${esc(base.name)}">
   <label class="toggle"><input type="checkbox" id="same"> Même réglage pour tous les groupes</label>
-  <p class="hint">Cible = temps visé sur toute la distance (ex. 2:45). Cycle = départ toutes les… (laisser vide si tu donnes les départs toi-même). Tout est facultatif.</p>
+  <p class="hint"><b>Cible</b> = temps visé pour nager la distance. <b>Cycle</b> = départ du groupe toutes les… (vide si tu donnes les départs toi-même). Les 5 s entre nageurs sont déjà comptées, rien à saisir. Écris les temps avec un point : <b>1.50</b> = 1’50, <b>45</b> = 45 s. Tout est facultatif.</p>
   ${s.groups.map((g,i)=>`<div class="card"><div class="row">
     <div class="gn"><label>Nom du groupe</label><input data-k="name" data-g="${g.id}" value="${esc(g.name)}"></div>
     <div><label>Distance (m)</label><input data-k="dist" data-g="${g.id}" inputmode="numeric" value="${v(g,'dist')}"></div>
@@ -230,6 +235,7 @@ function seriesSheet(sr){const s=cur(),isNew=!sr,prev=s.series[s.series.length-1
   <div class="acts">${!isNew&&s.series.length>0?'<button class="danger" id="del">Supprimer</button>':''}<button id="no">Annuler</button><button class="pri" id="ok">${isNew?'Créer':'Enregistrer'}</button></div>`,()=>{
     $('#no').onclick=close;
     const first=s.groups[0].id;
+    $('#md .sheet').addEventListener('focusout',e=>{const k=e.target.dataset.k;if(k!=='target'&&k!=='cycle')return;const t=parseT(e.target.value);if(t!=null&&!Number.isNaN(t))e.target.value=fmtS(t)});
     $('#md .sheet').addEventListener('input',e=>{if(!$('#same').checked)return;const k=e.target.dataset.k;if(!k||k==='name'||e.target.dataset.g!==first)return;
       document.querySelectorAll(`[data-k="${k}"]`).forEach(x=>{if(x!==e.target)x.value=e.target.value})});
     $('#same').onchange=()=>{if(!$('#same').checked)return;['dist','target','cycle','reps'].forEach(k=>{const f=document.querySelector(`[data-k="${k}"][data-g="${first}"]`).value;document.querySelectorAll(`[data-k="${k}"]`).forEach(x=>x.value=f)})};
