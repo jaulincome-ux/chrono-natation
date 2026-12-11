@@ -298,7 +298,7 @@ function exportXlsx(s){if(!window.XLSX){sheet('<h2>Export indisponible</h2><p>La
 function renderTests(){$('#hd').innerHTML='<h1>Nageurs & tests</h1>';
   $('#mn').innerHTML=`<div class="card"><h3>Mes nageurs</h3><div class="hrow" style="margin:8px 0"><input id="sw" placeholder="Nom du nageur"><button class="pri" id="addSw">Ajouter</button></div>
     ${S.swimmers.length?`<table>${S.swimmers.map(w=>`<tr><td>${esc(w.name)}</td><td><button class="danger" data-rm="${w.id}" style="min-height:36px">Retirer</button></td></tr>`).join('')}</table>`:'<p class="hint">Aucun nageur enregistré.</p>'}</div>
-    <div class="card"><h3>Tests 400 m et 5 min (VMA)</h3><p class="hint">Bientôt : saisie des résultats et calcul automatique des allures de chaque nageur. On définira les calculs ensemble.</p></div>`;
+    <div class="card"><h3>Tests 400 m et 5 min (VMA)</h3><p class="hint">Bientôt : saisie des résultats et calcul automatique des allures de chaque nageur. On définira les calculs ensemble.</p></div><p class="hint" style="text-align:center">Version 1.2</p>`;
   $('#addSw').onclick=()=>{const n=$('#sw').value.trim();if(!n)return;S.swimmers.push({id:uid(),name:n,tests:[]});save();render()};
   document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{S.swimmers=S.swimmers.filter(w=>w.id!==b.dataset.rm);save();render()})}
 
@@ -307,7 +307,8 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.
 let lock=null;async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();render()}});
 document.addEventListener('click',keepAwake,{once:true});keepAwake();
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+let reloaded=false;if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded||document.querySelector('.modal'))return;reloaded=true;location.reload()});
 render();
 }
 </script>
