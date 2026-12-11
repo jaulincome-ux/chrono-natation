@@ -141,7 +141,7 @@ function undo(gid){const sr=ser(cur()),r=run(sr,gid);for(let i=r.reps.length-1;i
 function cycleTick(now){const s=cur(),sr=ser(s);if(!sr)return false;let ch=false;
   for(const g of s.groups){const c=sr.cfg[g.id]||{},r=sr.runs[g.id];if(!r||!r.active||!c.cycle)continue;
     const max=+c.reps||0,next=r.c0+r.reps.length*c.cycle*1000;
-    if(now>=next&&(!max||r.reps.length<max)){r.reps[r.reps.length-1].end=next;r.reps.push({t0:next,times:[]});ch=true;vib()}}
+    if(now>=next&&(!max||r.reps.length<max)){r.reps[r.reps.length-1].end=next;r.reps.push({t0:next,times:[]});ch=true;try{navigator.vibrate&&navigator.vibrate(250)}catch(e){}}}
   if(ch)save();return ch}
 
 /* ---------- rendu ---------- */
@@ -193,9 +193,18 @@ function subText(gid,now){const s=cur(),sr=ser(s),c=sr.cfg[gid]||{},r=sr.runs[gi
   if(!r||!r.reps.length){el.textContent='Prêt';return}
   const rep=r.reps[r.reps.length-1],n=rep.times.length;let t=`Rép. ${r.reps.length}${c.reps?'/'+c.reps:''} · ${n} passage${n>1?'s':''}`;
   if(r.active&&c.cycle){const max=+c.reps||0;if(!max||r.reps.length<max)t+=' · départ dans '+fmt(r.c0+r.reps.length*c.cycle*1000-now).replace(/\.\d$/,'');else t+=' · dernière rép.'}
-  el.textContent=t}
+  el.textContent=t;
+  if(!(r.active&&c.cycle&&(r.c0+r.reps.length*c.cycle*1000-now)<=5000))el.style.color=''}
 
-function tick(){const now=Date.now();if(tab==='chrono'&&cur()&&ser(cur())){
+/* petite vibration à 5, 4, 3, 2 et 1 s avant chaque départ automatique */
+const beeps={};
+function countdown(now){const s=cur(),sr=ser(s);if(!sr)return;
+  for(const g of s.groups){const c=sr.cfg[g.id]||{},r=sr.runs[g.id];if(!r||!r.active||!c.cycle)continue;
+    const max=+c.reps||0;if(max&&r.reps.length>=max)continue;
+    const left=Math.ceil((r.c0+r.reps.length*c.cycle*1000-now)/1000),key=r.reps.length+':'+left;
+    if(left>=1&&left<=5&&beeps[g.id]!==key){beeps[g.id]=key;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}
+      const el=document.querySelector(`[data-sub="${g.id}"]`);if(el)el.style.color='var(--bad)'}}}
+function tick(){const now=Date.now();if(cur()&&ser(cur()))countdown(now);if(tab==='chrono'&&cur()&&ser(cur())){
   if(cycleTick(now)){renderChrono();return}
   const s=cur(),sr=ser(s);for(const g of s.groups){const r=sr.runs[g.id];if(!r||!r.active)continue;const rep=r.reps[r.reps.length-1];
     const el=document.querySelector(`[data-clk="${g.id}"]`);if(el)el.textContent=fmt(now-rep.t0);subText(g.id,now)}}}
@@ -298,7 +307,7 @@ function exportXlsx(s){if(!window.XLSX){sheet('<h2>Export indisponible</h2><p>La
 function renderTests(){$('#hd').innerHTML='<h1>Nageurs & tests</h1>';
   $('#mn').innerHTML=`<div class="card"><h3>Mes nageurs</h3><div class="hrow" style="margin:8px 0"><input id="sw" placeholder="Nom du nageur"><button class="pri" id="addSw">Ajouter</button></div>
     ${S.swimmers.length?`<table>${S.swimmers.map(w=>`<tr><td>${esc(w.name)}</td><td><button class="danger" data-rm="${w.id}" style="min-height:36px">Retirer</button></td></tr>`).join('')}</table>`:'<p class="hint">Aucun nageur enregistré.</p>'}</div>
-    <div class="card"><h3>Tests 400 m et 5 min (VMA)</h3><p class="hint">Bientôt : saisie des résultats et calcul automatique des allures de chaque nageur. On définira les calculs ensemble.</p></div><p class="hint" style="text-align:center">Version 1.2</p>`;
+    <div class="card"><h3>Tests 400 m et 5 min (VMA)</h3><p class="hint">Bientôt : saisie des résultats et calcul automatique des allures de chaque nageur. On définira les calculs ensemble.</p></div><p class="hint" style="text-align:center">Version 1.3</p>`;
   $('#addSw').onclick=()=>{const n=$('#sw').value.trim();if(!n)return;S.swimmers.push({id:uid(),name:n,tests:[]});save();render()};
   document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{S.swimmers=S.swimmers.filter(w=>w.id!==b.dataset.rm);save();render()})}
 
