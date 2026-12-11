@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b4f8a">
+<title>Chrono Natation</title>
+<meta name="claude:search" content="Chronomètre de bord de bassin pour entraîneur de natation : jusqu’à 10 groupes chronométrés en même temps, avec un gros bouton Passage par groupe. Les temps s’affichent en vert, orange ou rouge selon l’allure cible, avec l’allure au 100 m, des cycles de départ et un historique des séances exportable en Excel.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+/* VOICE: outil de bord de bassin, net et lisible au soleil
+   IDEA: le tableau d'affichage de la piscine + les lignes d'eau
+   PICTURE: une carte par groupe = une ligne d'eau avec son chrono
+   COLOUR and TYPE: bleu bassin #0b4f8a, blanc, couleurs vert/orange/rouge réservées aux temps
+   LAYOUT: une colonne, gros boutons, barre d'onglets en bas */
+:root{--bg:#eef3f8;--card:#fff;--ink:#0d1b2a;--mut:#5b6b7c;--blue:#0b4f8a;--blue2:#e3eef9;--line:#d5dee8;
+--ok:#12823b;--okb:#dff5e6;--warn:#c25e00;--warnb:#ffeccf;--bad:#c4142a;--badb:#ffe0e3}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;
+padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--blue);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+header h1{font-size:18px;margin:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hrow{display:flex;gap:8px;align-items:center}
+.hrow h1{flex:1}
+main{padding:10px;max-width:760px;margin:0 auto}
+button{font:inherit;border:0;border-radius:10px;cursor:pointer;min-height:44px;padding:0 14px;background:var(--blue2);color:var(--blue);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f5b400;outline-offset:2px}
+button.pri{background:var(--blue);color:#fff}
+button.danger{background:var(--badb);color:var(--bad)}
+button.ghost{background:transparent;color:#fff;border:1px solid #ffffff66}
+button:disabled{opacity:.35}
+input,select{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:#fff;color:var(--ink);width:100%}
+label{font-size:13px;color:var(--mut);display:block;margin-bottom:3px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.chips button{flex:none;min-height:36px;border-radius:18px;background:#ffffff22;color:#fff;font-size:14px}
+.chips button.on{background:#fff;color:var(--blue)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px}
+.bar button{min-height:38px;font-size:14px}
+.lane{background:var(--card);border-radius:14px;margin-bottom:10px;box-shadow:0 1px 2px #0d1b2a14;overflow:hidden;border-left:6px solid var(--blue)}
+.lane.idle{border-left-color:var(--line)}
+.ltop{display:flex;align-items:center;gap:8px;padding:8px 10px 0}
+.lname{font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lmeta{font-size:13px;color:var(--mut);white-space:nowrap}
+.lmid{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:10px;align-items:stretch;padding:2px 10px 8px}
+.clock{font:700 clamp(30px,9vw,40px)/1.05 ui-monospace,"Roboto Mono",monospace;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.sub{font-size:13px;color:var(--mut);margin:2px 0 6px;min-height:18px}
+.pass{min-height:96px;font-size:20px;background:var(--blue);color:#fff;border-radius:14px}
+.pass:active{transform:scale(.97);background:#083a66}
+.lbtns{display:flex;gap:6px;flex-wrap:wrap}
+.lbtns button{min-height:38px;font-size:14px;padding:0 10px}
+.go{background:var(--okb);color:var(--ok)}
+.stop{background:var(--badb);color:var(--bad)}
+.times{display:flex;gap:6px;flex-wrap:wrap;padding:0 10px 10px}.times:empty{display:none}
+.t{border-radius:8px;padding:4px 8px;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;background:#eef1f4}
+.t b{font-weight:700}.t small{color:inherit;opacity:.8;margin-left:4px}
+.t .n{opacity:.6;margin-right:4px}
+.g{background:var(--okb);color:var(--ok)}.o{background:var(--warnb);color:var(--warn)}.r{background:var(--badb);color:var(--bad)}
+.rep{font-size:12px;color:var(--mut);width:100%;margin-top:2px}
+.empty{text-align:center;padding:40px 16px;color:var(--mut)}
+.empty h2{color:var(--ink);font-size:22px;margin:0 0 8px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:0 1px 2px #0d1b2a14}
+.card h3{margin:0 0 4px;font-size:17px}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+.row .gn{grid-column:1/-1}
+.stepper{display:flex;align-items:center;gap:10px}
+.stepper output{font-size:28px;font-weight:700;min-width:40px;text-align:center}
+.stepper button{width:52px;font-size:24px}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border-radius:0;min-height:60px;color:var(--mut);font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav button.on{color:var(--blue)}
+nav svg{width:24px;height:24px}
+.modal{position:fixed;inset:0;background:#0d1b2a88;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 12px;font-size:20px}
+.acts{display:flex;gap:8px;margin-top:14px;position:sticky;bottom:-16px;background:var(--bg);padding:8px 0}
+.acts button{flex:1}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;color:var(--mut);font-weight:600}
+.scroll{overflow-x:auto}
+.hint{font-size:13px;color:var(--mut)}
+.legend{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;margin:6px 0}
+.toggle{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);margin:8px 0}
+.toggle input{width:22px;min-height:22px}
+@media(max-width:380px){.lmid{grid-template-columns:minmax(0,1fr) 100px}.row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header id="hd"></header>
+<main id="mn"></main>
+<nav>
+  <button data-tab="chrono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4M12 2v3"/></svg>Chrono</button>
+  <button data-tab="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Séances</button>
+  <button data-tab="tests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11l2 2 4-4"/></svg>Nageurs & tests</button>
+</nav>
+<div id="md"></div>
+<script src="xlsx.min.js"></script>
+<script>
+{
+const KEY='chronoNatation.v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+let S={sessions:[],current:null,swimmers:[]};
+try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(S,JSON.parse(raw))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let tab='chrono',open={},viewSess=null;
+
+/* ---------- format ---------- */
+function fmt(ms){if(ms==null)return'–';ms=Math.max(0,ms);const t=Math.floor(ms/100),d=t%10,s=Math.floor(t/10)%60,m=Math.floor(t/600);return m+':'+String(s).padStart(2,'0')+'.'+d}
+function fmtS(sec){return sec==null||sec===''?'':fmt(sec*1000).replace(/\.0$/,'')}
+function parseT(v){v=String(v||'').trim().replace(',','.').replace(/['’]/g,':').replace(/"/g,'');if(!v)return null;
+  let p=v.split(':'),sec=0;for(const x of p){if(x===''||isNaN(+x))return NaN;sec=sec*60+ +x}return sec}
+function pace(ms,dist){return dist>0?fmt(ms/dist*100):'–'}
+/* couleur : écart avec la cible + 5 s par nageur parti avant */
+function col(ms,n,target){if(!target)return'';const d=ms/1000-(target+5*n);
+  if(d>5)return'r';if(d>1)return'o';if(d<-5)return'o';return'g'}
+const colName={g:'Vert',o:'Orange',r:'Rouge','':''};
+const vib=()=>{try{navigator.vibrate&&navigator.vibrate(18)}catch(e){}};
+
+/* ---------- données ---------- */
+const cur=()=>S.sessions.find(s=>s.id===S.current);
+const ser=s=>s&&s.series[s.active];
+function run(sr,gid){return sr.runs[gid]||(sr.runs[gid]={reps:[],active:false,c0:null})}
+function startGroups(gids,now){const s=cur(),sr=ser(s);for(const g of gids){const r=run(sr,g);if(r.active)continue;
+  r.active=true;r.c0=now;r.reps.push({t0:now,times:[]})}save();vib();render()}
+function stopGroups(gids,now){const sr=ser(cur());for(const g of gids){const r=run(sr,g);if(!r.active)continue;
+  r.active=false;r.reps[r.reps.length-1].end=now}save();render()}
+function tap(gid){const sr=ser(cur()),r=run(sr,gid);if(!r.active)return;const rep=r.reps[r.reps.length-1];
+  rep.times.push(Date.now()-rep.t0);vib();save();renderLane(gid)}
+function undo(gid){const sr=ser(cur()),r=run(sr,gid);for(let i=r.reps.length-1;i>=0;i--){if(r.reps[i].times.length){r.reps[i].times.pop();break}}save();renderLane(gid)}
+/* cycle : nouvelle répétition automatique */
+function cycleTick(now){const s=cur(),sr=ser(s);if(!sr)return false;let ch=false;
+  for(const g of s.groups){const c=sr.cfg[g.id]||{},r=sr.runs[g.id];if(!r||!r.active||!c.cycle)continue;
+    const max=+c.reps||0,next=r.c0+r.reps.length*c.cycle*1000;
+    if(now>=next&&(!max||r.reps.length<max)){r.reps[r.reps.length-1].end=next;r.reps.push({t0:next,times:[]});ch=true;vib()}}
+  if(ch)save();return ch}
+
+/* ---------- rendu ---------- */
+function render(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  if(tab==='chrono')renderChrono();else if(tab==='hist')renderHist();else renderTests()}
+
+function renderChrono(){const s=cur();
+  if(!s){$('#hd').innerHTML='<h1>Chrono Natation</h1>';
+    $('#mn').innerHTML=`<div class="empty"><h2>Aucune séance en cours</h2><p>Crée une séance, choisis le nombre de groupes, puis règle ta première série.</p>
+    <button class="pri" id="newS">Nouvelle séance</button></div>`;$('#newS').onclick=newSession;return}
+  const sr=ser(s);
+  $('#hd').innerHTML=`<div class="hrow"><h1>${esc(s.name)}</h1><button class="ghost" id="endS">Terminer</button></div>
+  <div class="chips">${s.series.map((x,i)=>`<button data-si="${i}" class="${i===s.active?'on':''}">${esc(x.name)}</button>`).join('')}<button id="addSer">+ Série</button></div>`;
+  $('#endS').onclick=endSession;$('#addSer').onclick=()=>seriesSheet(null);
+  document.querySelectorAll('[data-si]').forEach(b=>b.onclick=()=>{s.active=+b.dataset.si;save();render()});
+  if(!sr){$('#mn').innerHTML=`<div class="empty"><h2>Pas encore de série</h2><button class="pri" id="as2">Créer la première série</button></div>`;$('#as2').onclick=()=>seriesSheet(null);return}
+  $('#mn').innerHTML=`<div class="bar"><button class="go" id="allGo">▶ Départ tous</button><button class="stop" id="allStop">■ Stop tous</button>
+    <button id="cfg">Régler la série</button></div>
+    <div class="legend"><span class="t g">Dans le temps</span><span class="t o">+1 à +5 s ou −5 s</span><span class="t r">+5 s et plus</span></div>
+    ${s.groups.map(g=>`<div class="lane" id="L${g.id}"></div>`).join('')}`;
+  $('#allGo').onclick=()=>startGroups(s.groups.map(g=>g.id),Date.now());
+  $('#allStop').onclick=()=>stopGroups(s.groups.map(g=>g.id),Date.now());
+  $('#cfg').onclick=()=>seriesSheet(sr);
+  s.groups.forEach(g=>renderLane(g.id))}
+
+function timesHtml(rep,c,showN){return rep.times.map((t,i)=>`<span class="t ${col(t,i,c.target)}">${showN?`<span class="n">${i+1}</span>`:''}<b>${fmt(t)}</b>${c.dist?`<small>${pace(t,c.dist)}/100</small>`:''}</span>`).join('')}
+
+function renderLane(gid){const s=cur(),sr=ser(s),g=s.groups.find(x=>x.id===gid),el=$('#L'+gid);if(!el)return;
+  const c=sr.cfg[gid]||{},r=run(sr,gid),rep=r.reps[r.reps.length-1];
+  const meta=[c.dist?c.dist+' m':'',c.target?'cible '+fmtS(c.target):'',c.cycle?'cycle '+fmtS(c.cycle):''].filter(Boolean).join(' · ');
+  el.className='lane'+(r.active?'':' idle');
+  const all=open[gid];
+  const reps=all?r.reps.map((p,i)=>({p,i})).reverse():(rep?[{p:rep,i:r.reps.length-1}]:[]);
+  el.innerHTML=`<div class="ltop"><span class="lname">${esc(g.name)}</span><span class="lmeta">${esc(meta)}</span></div>
+  <div class="lmid"><div><div class="clock" data-clk="${gid}">${rep?fmt((r.active?Date.now():rep.end)-rep.t0):'0:00.0'}</div><div class="sub" data-sub="${gid}"></div>
+  <div class="lbtns">${r.active?`<button class="stop" data-stop="${gid}">■ Stop</button>`:`<button class="go" data-go="${gid}">▶ Départ</button>`}
+  <button data-undo="${gid}" ${rep&&r.reps.some(x=>x.times.length)?'':'disabled'} aria-label="Annuler le dernier passage">↶</button>
+  ${r.reps.length>1?`<button data-open="${gid}">${all?'Masquer':'Rép. ('+r.reps.length+')'}</button>`:''}</div></div>
+  <button class="pass" data-pass="${gid}" ${r.active?'':'disabled'}>Passage</button></div>
+  <div class="times">${reps.map(({p,i})=>`${r.reps.length>1?`<div class="rep">Rép. ${i+1}</div>`:''}${timesHtml(p,c,true)}`).join('')}</div>`;
+  const pb=el.querySelector('[data-pass]');pb.addEventListener('pointerdown',e=>{e.preventDefault();tap(gid)});
+  el.querySelector('[data-go]')?.addEventListener('click',()=>startGroups([gid],Date.now()));
+  el.querySelector('[data-stop]')?.addEventListener('click',()=>stopGroups([gid],Date.now()));
+  el.querySelector('[data-undo]').onclick=()=>undo(gid);
+  const ob=el.querySelector('[data-open]');if(ob)ob.onclick=()=>{open[gid]=!open[gid];renderLane(gid)};
+  subText(gid,Date.now())}
+
+function subText(gid,now){const s=cur(),sr=ser(s),c=sr.cfg[gid]||{},r=sr.runs[gid],el=document.querySelector(`[data-sub="${gid}"]`);if(!el)return;
+  if(!r||!r.reps.length){el.textContent='Prêt';return}
+  const rep=r.reps[r.reps.length-1],n=rep.times.length;let t=`Rép. ${r.reps.length}${c.reps?'/'+c.reps:''} · ${n} passage${n>1?'s':''}`;
+  if(r.active&&c.cycle){const max=+c.reps||0;if(!max||r.reps.length<max)t+=' · départ dans '+fmt(r.c0+r.reps.length*c.cycle*1000-now).replace(/\.\d$/,'');else t+=' · dernière rép.'}
+  el.textContent=t}
+
+function tick(){const now=Date.now();if(tab==='chrono'&&cur()&&ser(cur())){
+  if(cycleTick(now)){renderChrono();return}
+  const s=cur(),sr=ser(s);for(const g of s.groups){const r=sr.runs[g.id];if(!r||!r.active)continue;const rep=r.reps[r.reps.length-1];
+    const el=document.querySelector(`[data-clk="${g.id}"]`);if(el)el.textContent=fmt(now-rep.t0);subText(g.id,now)}}}
+setInterval(tick,100);
+
+/* ---------- feuilles (dialogues) ---------- */
+function sheet(html,bind){$('#md').innerHTML=`<div class="modal"><div class="sheet">${html}</div></div>`;
+  const m=$('#md .modal');m.addEventListener('click',e=>{if(e.target===m)close()});bind&&bind();}
+const close=()=>{$('#md').innerHTML=''};
+function ask(msg,okTxt,fn,danger){sheet(`<h2>${esc(msg)}</h2><div class="acts"><button id="no">Annuler</button><button class="${danger?'danger':'pri'}" id="ok">${esc(okTxt)}</button></div>`,()=>{$('#no').onclick=close;$('#ok').onclick=()=>{close();fn()}})}
+
+function newSession(){let n=4;const d=new Date();
+  const def='Séance du '+d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});
+  sheet(`<h2>Nouvelle séance</h2><label for="sn">Nom de la séance</label><input id="sn" value="${esc(def)}">
+  <p><label>Nombre de groupes</label></p><div class="stepper"><button id="m">−</button><output id="nv">${n}</output><button id="p">+</button></div>
+  <div class="acts"><button id="no">Annuler</button><button class="pri" id="ok">Créer</button></div>`,()=>{
+    $('#m').onclick=()=>{n=Math.max(1,n-1);$('#nv').textContent=n};$('#p').onclick=()=>{n=Math.min(10,n+1);$('#nv').textContent=n};
+    $('#no').onclick=close;$('#ok').onclick=()=>{const s={id:uid(),name:$('#sn').value.trim()||def,date:Date.now(),
+      groups:Array.from({length:n},(_,i)=>({id:uid(),name:'Groupe '+(i+1)})),series:[],active:0};
+      S.sessions.unshift(s);S.current=s.id;save();close();render();seriesSheet(null)}})}
+
+function seriesSheet(sr){const s=cur(),isNew=!sr,prev=s.series[s.series.length-1];
+  const base=sr||{name:'Série '+(s.series.length+1),cfg:prev?JSON.parse(JSON.stringify(prev.cfg)):{}};
+  const v=(g,k)=>{const c=base.cfg[g.id]||{};return k==='dist'||k==='reps'?(c[k]||''):fmtS(c[k])};
+  sheet(`<h2>${isNew?'Nouvelle série':'Régler la série'}</h2>
+  <label for="srn">Nom (ex. 4×200)</label><input id="srn" value="${esc(base.name)}">
+  <label class="toggle"><input type="checkbox" id="same"> Même réglage pour tous les groupes</label>
+  <p class="hint">Cible = temps visé sur toute la distance (ex. 2:45). Cycle = départ toutes les… (laisser vide si tu donnes les départs toi-même). Tout est facultatif.</p>
+  ${s.groups.map((g,i)=>`<div class="card"><div class="row">
+    <div class="gn"><label>Nom du groupe</label><input data-k="name" data-g="${g.id}" value="${esc(g.name)}"></div>
+    <div><label>Distance (m)</label><input data-k="dist" data-g="${g.id}" inputmode="numeric" value="${v(g,'dist')}"></div>
+    <div><label>Cible</label><input data-k="target" data-g="${g.id}" inputmode="decimal" placeholder="m:ss" value="${v(g,'target')}"></div>
+    <div><label>Cycle</label><input data-k="cycle" data-g="${g.id}" inputmode="decimal" placeholder="m:ss" value="${v(g,'cycle')}"></div>
+    <div><label>Nb rép.</label><input data-k="reps" data-g="${g.id}" inputmode="numeric" value="${v(g,'reps')}"></div>
+  </div></div>`).join('')}
+  <p class="hint" id="err" style="color:var(--bad)"></p>
+  <div class="acts">${!isNew&&s.series.length>0?'<button class="danger" id="del">Supprimer</button>':''}<button id="no">Annuler</button><button class="pri" id="ok">${isNew?'Créer':'Enregistrer'}</button></div>`,()=>{
+    $('#no').onclick=close;
+    const first=s.groups[0].id;
+    $('#md .sheet').addEventListener('input',e=>{if(!$('#same').checked)return;const k=e.target.dataset.k;if(!k||k==='name'||e.target.dataset.g!==first)return;
+      document.querySelectorAll(`[data-k="${k}"]`).forEach(x=>{if(x!==e.target)x.value=e.target.value})});
+    $('#same').onchange=()=>{if(!$('#same').checked)return;['dist','target','cycle','reps'].forEach(k=>{const f=document.querySelector(`[data-k="${k}"][data-g="${first}"]`).value;document.querySelectorAll(`[data-k="${k}"]`).forEach(x=>x.value=f)})};
+    if($('#del'))$('#del').onclick=()=>ask('Supprimer cette série et ses temps ?','Supprimer',()=>{s.series.splice(s.active,1);s.active=Math.max(0,s.series.length-1);save();render()},true);
+    $('#ok').onclick=()=>{const cfg={};let bad='';
+      for(const g of s.groups){const get=k=>document.querySelector(`[data-k="${k}"][data-g="${g.id}"]`).value;
+        g.name=get('name').trim()||g.name;const c={dist:+get('dist')||0,target:parseT(get('target')),cycle:parseT(get('cycle')),reps:+get('reps')||0};
+        if(Number.isNaN(c.target)||Number.isNaN(c.cycle))bad=`Temps illisible pour ${g.name} (écris par ex. 2:45)`;
+        if(c.cycle!=null&&c.cycle<5)bad=`Cycle trop court pour ${g.name}`;cfg[g.id]=c}
+      if(bad){$('#err').textContent=bad;return}
+      if(isNew){s.series.push({id:uid(),name:$('#srn').value.trim()||base.name,cfg,runs:{}});s.active=s.series.length-1}
+      else{sr.name=$('#srn').value.trim()||sr.name;sr.cfg=cfg}
+      save();close();render()}})}
+
+function endSession(){ask('Terminer la séance ? Elle reste dans l’historique.','Terminer',()=>{const s=cur();const now=Date.now();
+  s.series.forEach(sr=>Object.values(sr.runs).forEach(r=>{if(r.active){r.active=false;r.reps[r.reps.length-1].end=now}}));
+  S.current=null;save();render()})}
+
+/* ---------- historique ---------- */
+function renderHist(){if(viewSess){return renderDetail(S.sessions.find(s=>s.id===viewSess))}
+  $('#hd').innerHTML='<h1>Séances</h1>';
+  $('#mn').innerHTML=S.sessions.length?S.sessions.map(s=>`<div class="card" data-v="${s.id}" role="button" tabindex="0"><h3>${esc(s.name)}${s.id===S.current?' · en cours':''}</h3>
+    <div class="hint">${new Date(s.date).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${s.groups.length} groupes · ${s.series.length} série${s.series.length>1?'s':''}</div></div>`).join('')
+    :'<div class="empty"><h2>Aucune séance enregistrée</h2><p>Tes séances apparaîtront ici.</p></div>';
+  document.querySelectorAll('[data-v]').forEach(c=>c.onclick=()=>{viewSess=c.dataset.v;render()})}
+
+function rowsFor(s){const out=[];s.series.forEach(sr=>s.groups.forEach(g=>{const c=sr.cfg[g.id]||{},r=sr.runs[g.id];if(!r)return;
+  r.reps.forEach((p,ri)=>p.times.forEach((t,i)=>{const k=col(t,i,c.target);
+    out.push({serie:sr.name,groupe:g.name,rep:ri+1,n:i+1,dist:c.dist||'',t,pace:c.dist?pace(t,c.dist):'',cible:c.target?fmtS(c.target+5*i):'',
+      ecart:c.target?((t/1000-(c.target+5*i))>=0?'+':'')+(t/1000-(c.target+5*i)).toFixed(1):'',k})}))}));return out}
+
+function renderDetail(s){if(!s){viewSess=null;return renderHist()}
+  $('#hd').innerHTML=`<div class="hrow"><button class="ghost" id="bk">←</button><h1>${esc(s.name)}</h1></div>`;
+  const rows=rowsFor(s);
+  $('#mn').innerHTML=`<div class="bar"><button class="pri" id="xl">Exporter Excel</button><button id="rn">Renommer</button>
+    ${s.id!==S.current?'<button id="rs">Reprendre</button>':''}<button class="danger" id="dl">Supprimer</button></div>
+    ${s.series.map(sr=>`<div class="card"><h3>${esc(sr.name)}</h3>${s.groups.map(g=>{const c=sr.cfg[g.id]||{},r=sr.runs[g.id];if(!r||!r.reps.some(p=>p.times.length))return'';
+      return `<p style="margin:10px 0 4px"><b>${esc(g.name)}</b> <span class="hint">${c.dist?c.dist+' m':''}${c.target?' · cible '+fmtS(c.target):''}</span></p>
+      <div class="times" style="padding:0">${r.reps.map((p,i)=>p.times.length?`${r.reps.length>1?`<div class="rep">Rép. ${i+1}</div>`:''}${timesHtml(p,c,true)}`:'').join('')}</div>`}).join('')||'<p class="hint">Aucun temps.</p>'}</div>`).join('')||'<p class="hint">Aucune série.</p>'}
+    <p class="hint">${rows.length} temps enregistrés.</p>`;
+  $('#bk').onclick=()=>{viewSess=null;render()};
+  $('#xl').onclick=()=>exportXlsx(s);
+  $('#rn').onclick=()=>sheet(`<h2>Renommer</h2><input id="nn" value="${esc(s.name)}"><div class="acts"><button id="no">Annuler</button><button class="pri" id="ok">OK</button></div>`,()=>{$('#no').onclick=close;$('#ok').onclick=()=>{s.name=$('#nn').value.trim()||s.name;save();close();render()}});
+  if($('#rs'))$('#rs').onclick=()=>{S.current=s.id;save();tab='chrono';viewSess=null;render()};
+  $('#dl').onclick=()=>ask('Supprimer définitivement cette séance ?','Supprimer',()=>{S.sessions=S.sessions.filter(x=>x.id!==s.id);if(S.current===s.id)S.current=null;viewSess=null;save();render()},true)}
+
+function exportXlsx(s){if(!window.XLSX){sheet('<h2>Export indisponible</h2><p>La bibliothèque Excel n’est pas chargée.</p><div class="acts"><button id="no">OK</button></div>',()=>$('#no').onclick=close);return}
+  const wb=XLSX.utils.book_new();
+  const head=['Série','Groupe','Rép.','Passage n°','Distance (m)','Temps','Allure /100m','Cible (+5 s/nageur)','Écart (s)','Couleur'];
+  const all=rowsFor(s).map(r=>[r.serie,r.groupe,r.rep,r.n,r.dist,fmt(r.t),r.pace,r.cible,r.ecart===''?'':+r.ecart,colName[r.k]]);
+  const ws=XLSX.utils.aoa_to_sheet([[s.name],[new Date(s.date).toLocaleDateString('fr-FR')],[],head,...all]);
+  ws['!cols']=[{wch:14},{wch:14},{wch:6},{wch:10},{wch:12},{wch:10},{wch:12},{wch:18},{wch:9},{wch:9}];
+  XLSX.utils.book_append_sheet(wb,ws,'Temps');
+  const name=(s.name.replace(/[\\/:*?"<>|]/g,'-')||'seance')+'.xlsx';
+  const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+  const url=URL.createObjectURL(new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)}
+
+/* ---------- nageurs & tests (à compléter) ---------- */
+function renderTests(){$('#hd').innerHTML='<h1>Nageurs & tests</h1>';
+  $('#mn').innerHTML=`<div class="card"><h3>Mes nageurs</h3><div class="hrow" style="margin:8px 0"><input id="sw" placeholder="Nom du nageur"><button class="pri" id="addSw">Ajouter</button></div>
+    ${S.swimmers.length?`<table>${S.swimmers.map(w=>`<tr><td>${esc(w.name)}</td><td><button class="danger" data-rm="${w.id}" style="min-height:36px">Retirer</button></td></tr>`).join('')}</table>`:'<p class="hint">Aucun nageur enregistré.</p>'}</div>
+    <div class="card"><h3>Tests 400 m et 5 min (VMA)</h3><p class="hint">Bientôt : saisie des résultats et calcul automatique des allures de chaque nageur. On définira les calculs ensemble.</p></div>`;
+  $('#addSw').onclick=()=>{const n=$('#sw').value.trim();if(!n)return;S.swimmers.push({id:uid(),name:n,tests:[]});save();render()};
+  document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{S.swimmers=S.swimmers.filter(w=>w.id!==b.dataset.rm);save();render()})}
+
+/* ---------- divers ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;viewSess=null;close();render()});
+let lock=null;async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();render()}});
+document.addEventListener('click',keepAwake,{once:true});keepAwake();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+}
+</script>
+</body>
+</html>
